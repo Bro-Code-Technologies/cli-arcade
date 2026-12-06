@@ -42,7 +42,7 @@ DESCRIPTION = """2-player turn-based Kernel Kings in the terminal!
 Classic American/English rules — diagonal slides, mandatory jumps, king promotion.
 Press Enter to go to the lobby and find an opponent."""
 
-MIN_COLS = 90
+MIN_COLS = 77
 MIN_ROWS = 34
 
 # Board rendering constants
@@ -99,6 +99,9 @@ class Game(MultiplayerGameBase):
         self._cell_h = CELL_H
         self._cell_w = CELL_W
         self._board_off_y = BOARD_OFFSET_Y + len(TITLE) - 4
+        # Below 80 columns the panel moves left so its widest lines (30 columns) stay on screen.
+        _, cols = stdscr.getmaxyx()
+        self._panel_x = min(INFO_PANEL_X, cols - 30)
 
     # ── Network callbacks ──────────────────────────────────────────────────────
 
@@ -432,7 +435,7 @@ class Game(MultiplayerGameBase):
 
     def _draw_info_panel(self):
         off_y = self._board_off_y
-        px = INFO_PANEL_X
+        px = self._panel_x
         now = time.time()
 
         try:
