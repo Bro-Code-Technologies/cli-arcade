@@ -31,7 +31,7 @@ DESCRIPTION = """Real-time multiplayer Star Ship!
 2-4 players share an arena — collect stars, dodge rivals, be the last ship flying!
 Press Enter to go to the lobby and find opponents."""
 
-MIN_COLS = 80
+MIN_COLS = 77
 MIN_ROWS = 22
 
 # Slot color palette (Green=0, Blue=1, Yellow=2, Magenta=3)
