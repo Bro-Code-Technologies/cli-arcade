@@ -27,13 +27,24 @@ TITLE = [
     r'             \/            \/        \/     \/                            \/    \/          \/ '
 ]
 
+# Below WIDE_COLS: at most 77 columns, its last row left blank for the well's roof.
+TITLE_NARROW = [
+     ' _____                  _              _    _____              _     _      ',
+     '|_   _|___  _ _  _ __  (_) _ _   __ _ | |  |_   _|_  _  _ __  | |__ | | ___ ',
+    r"  | | / -_)| '_|| '  \ | || ' \ / _` || |    | | | || || '  \ | '_ \| |/ -_)",
+    r'  |_| \___||_|  |_|_|_||_||_||_|\__,_||_|    |_|  \_,_||_|_|_||_.__/|_|\___|',
+     '',
+]
+
 DESCRIPTION = """Guide the falling pieces to create full lines and clear them from the board!
 Each cleared line scores points, and every 10 lines increases the level and speed.
 Don't let the pieces stack up to the top!"""
 
 # minimum terminal size required to run this game (cols, rows)
-MIN_COLS = 100
+MIN_COLS = 77
 MIN_ROWS = 30
+# The full title and side panel need this many columns; below it the title is TITLE_NARROW and the panel stacks.
+WIDE_COLS = 100
 
 SHAPES = {
   'I': [[(0,1),(1,1),(2,1),(3,1)], [(2,0),(2,1),(2,2),(2,3)]],
@@ -92,14 +103,18 @@ class Piece:
 
 class Game(GameBase):
     def __init__(self, stdscr, player_name='Player'):
-        self.title = TITLE
+        _, cols = stdscr.getmaxyx()
+        self.narrow = cols < WIDE_COLS
+        self.title = TITLE_NARROW if self.narrow else TITLE
         self.highscores = HighScores('terminal_tumble', {
             'score': {'player': 'Player', 'value': 0},
             'lines': {'player': 'Player', 'value': 0},
             'level': {'player': 'Player', 'value': 1},
         })
         super().__init__(stdscr, player_name, 0.5, ptk.COLOR_RED)
-        self.msg_height = self.height - 22
+        # Narrow: the title is a row shorter, and the high scores take 3 rows under the next piece.
+        self.msg_height = self.height - (24 if self.narrow else 22)
+        self.rule = '=' * min(52, cols - 44)
         self.init_scores([['score', 0], ['lines', 0], ['level', 1]])
 
         # game state
@@ -241,21 +256,23 @@ class Game(GameBase):
                 pass
         except Exception:
             pass
-        self.stdscr.addstr(info_y + 0 , 55, f'High Score: {int(self.high_scores["score"]["value"]):,} ({self.high_scores["score"]["player"]})', ptk.color_pair(ptk.COLOR_GREEN))
-        self.stdscr.addstr(info_y + 1 , 55, f'High Lines: {int(self.high_scores["lines"]["value"]):,} ({self.high_scores["lines"]["player"]})', ptk.color_pair(ptk.COLOR_BLUE))
-        self.stdscr.addstr(info_y + 2 , 55, f'High Level: {int(self.high_scores["level"]["value"]):,} ({self.high_scores["level"]["player"]})', ptk.color_pair(ptk.COLOR_MAGENTA))
+        # high scores beside the next piece, or under it when narrow
+        hs_y, hs_x = (info_y + 4, 43) if self.narrow else (info_y, 55)
+        self.stdscr.addstr(hs_y + 0 , hs_x, f'High Score: {int(self.high_scores["score"]["value"]):,} ({self.high_scores["score"]["player"]})', ptk.color_pair(ptk.COLOR_GREEN))
+        self.stdscr.addstr(hs_y + 1 , hs_x, f'High Lines: {int(self.high_scores["lines"]["value"]):,} ({self.high_scores["lines"]["player"]})', ptk.color_pair(ptk.COLOR_BLUE))
+        self.stdscr.addstr(hs_y + 2 , hs_x, f'High Level: {int(self.high_scores["level"]["value"]):,} ({self.high_scores["level"]["player"]})', ptk.color_pair(ptk.COLOR_MAGENTA))
         # player name
-        info_y += 4
+        info_y += 7 if self.narrow else 4
         try:
             self.stdscr.addstr(info_y, 43, f'Player: {self.player_name}', ptk.A_BOLD)
         except Exception:
             pass
-        self.stdscr.addstr(info_y + 1, 43, '====================================================')
+        self.stdscr.addstr(info_y + 1, 43, self.rule)
         self.stdscr.addstr(info_y + 2, 43, f'Score: {int(self.scores["score"]):,}', ptk.color_pair(ptk.COLOR_GREEN))
         self.stdscr.addstr(info_y + 3, 43, f'Lines: {int(self.scores["lines"]):,}', ptk.color_pair(ptk.COLOR_BLUE))
         self.stdscr.addstr(info_y + 4, 43, f'Level: {int(self.scores["level"]):,}', ptk.color_pair(ptk.COLOR_MAGENTA))
 
-        self.stdscr.addstr(info_y + 5, 43, '====================================================')
+        self.stdscr.addstr(info_y + 5, 43, self.rule)
         # draw rolling message log (most recent at top)
         info_y += 6
         try:
@@ -283,7 +300,7 @@ class Game(GameBase):
         except Exception:
             pass
         info_y += self.msg_height
-        self.stdscr.addstr(info_y - 1, 43, '====================================================')
+        self.stdscr.addstr(info_y - 1, 43, self.rule)
         self.stdscr.addstr(info_y + 0, 43, '←     | a     : Left')
         self.stdscr.addstr(info_y + 1, 43, '→     | d     : Right')
         self.stdscr.addstr(info_y + 2, 43, '↑     | w     : Rotate')
