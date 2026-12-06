@@ -24,23 +24,36 @@ TITLE = [
   '                                                       ▀▀                                 '
 ]
 
+# Below WIDE_COLS: at most 77 columns, and as many rows as TITLE, so the info lines stay where they are.
+TITLE_NARROW = [
+  ' ▄▄▄▄  ▄▄▄  ▄▄▄  ▄▄  ▄▄▄  ▄▄▄▄   ▄▄▄ ▄▄▄▄  ▄▄  ▄  ▄ ▄▄▄▄ ▄  ▄  ▄▄▄ ▄▄▄▄ ',
+  ' █▄▄  ▀▄▄  █    █▄▄█ █▄▄▀ █▄▄   ▀▄▄  █▄▄  █  █ █  █ █▄▄  █▀▄█ █    █▄▄  ',
+  ' █▄▄▄ ▄▄▄▀ ▀▄▄▄ █  █ █    █▄▄▄  ▄▄▄▀ █▄▄▄ ▀▄▄▀ ▀▄▄▀ █▄▄▄ █  █ ▀▄▄▄ █▄▄▄ ',
+  '                                            ▀▀                          '
+]
+
 DESCRIPTION = """Avoid the red blocks and reach the end to escape each level!
 Each level gets faster and adds more red blocks.
 Can you escape the sequence?"""
 
 # minimum terminal size required to run this game (cols, rows)
-MIN_COLS = 100
+MIN_COLS = 77
 MIN_ROWS = 20
+# The full title needs this many columns. The field is never narrower than this terminal's (WIDE_COLS - 2), so the
+# game plays the same below it: the screen then shows the part of the field around the runner.
+WIDE_COLS = 100
 
 class Game(GameBase):
     def __init__(self, stdscr, player_name='Player'):
-        self.title = TITLE
+        _, cols = stdscr.getmaxyx()
+        self.title = TITLE_NARROW if cols < WIDE_COLS else TITLE
         self.highscores = HighScores('escape_sequence', {
             'score': {'player': 'Player', 'value': 0},
             'level': {'player': 'Player', 'value': 1},
         })
         # start with a moderate tick; will speed up as level increases
         super().__init__(stdscr, player_name, 0.12, ptk.COLOR_CYAN)
+        self.field_width = max(self.width, WIDE_COLS - 2)
         self.init_scores([['score', 0], ['level', 1]])
 
         # player placement: player remains at fixed X; screen scrolls left
@@ -107,8 +120,14 @@ class Game(GameBase):
       except Exception:
         pass
 
+    def view_x(self):
+        """The field column at the screen's left edge: 0 unless the field is wider than the screen, when the runner
+        stays at its starting column until the field's right end reaches the screen's."""
+        return max(0, min(self.field_width - self.width, self.player_x - self.start_player_x))
+
     def draw(self):
         self.draw_info()
+        vx = self.view_x()
         # draw obstacles
         try:
             obs_ch = glyph('BLOCK')
@@ -117,8 +136,8 @@ class Game(GameBase):
         # color the rightmost 3 columns as a background panel
         try:
             bg_pair = ptk.color_pair(ptk.COLOR_MAGENTA) | ptk.A_REVERSE
-            right_start = max(0, self.width - self.finish_line)
-            for col in range(right_start, self.width):
+            right_start = max(0, self.field_width - self.finish_line)
+            for col in range(right_start - vx, min(self.field_width - vx, self.width)):
                 for ry in range(0, self.height + 1):
                     try:
                         self.stdscr.addch(ry, col, ' ', bg_pair)
@@ -127,7 +146,7 @@ class Game(GameBase):
         except Exception:
             pass
         for o in list(self.obstacles):
-            ox = int(o['x'])
+            ox = int(o['x']) - vx
             oy = int(o['y'])
             h = int(o.get('h', 1))
             for yy in range(h):
@@ -143,7 +162,7 @@ class Game(GameBase):
         except Exception:
             disc_ch = 'o'
         for d in list(self.spawned_discs):
-            dx = int(d['x'])
+            dx = int(d['x']) - vx
             dy = int(d['y'])
             try:
                 if 0 <= dy <= self.height and 0 <= dx <= self.width:
@@ -154,17 +173,17 @@ class Game(GameBase):
         try:
             if getattr(self, 'disc_active', False):
                 try:
-                    self.stdscr.addch(self.player_y, self.player_x, glyph('CIRCLE_FILLED', 'O'), ptk.color_pair(ptk.COLOR_CYAN) | ptk.A_BOLD)
+                    self.stdscr.addch(self.player_y, self.player_x - vx, glyph('CIRCLE_FILLED', 'O'), ptk.color_pair(ptk.COLOR_CYAN) | ptk.A_BOLD)
                 except Exception:
                     try:
-                        self.stdscr.addstr(self.player_y, self.player_x, glyph('CIRCLE_FILLED', 'O'))
+                        self.stdscr.addstr(self.player_y, self.player_x - vx, glyph('CIRCLE_FILLED', 'O'))
                     except Exception:
                         pass
             else:
                 frame = self.player_frames[self.frame_index % len(self.player_frames)]
                 for i, line in enumerate(frame):
                     y = self.player_y + i - (len(frame) // 2)
-                    x = self.player_x - (len(line) // 2)
+                    x = self.player_x - vx - (len(line) // 2)
                     try:
                         self.stdscr.addstr(y, x, line, ptk.color_pair(ptk.COLOR_CYAN) | ptk.A_BOLD)
                     except Exception:
@@ -218,13 +237,13 @@ class Game(GameBase):
             oy = random.randint(1, max(1, self.height - 2))
             h = random.choice([1, 2]) if level >= 2 else 1
             # spawn a few columns in from the right edge so blocks appear "in-screen"
-            ox = max(0, self.width - self.finish_line)
+            ox = max(0, self.field_width - self.finish_line)
             self.obstacles.append({'x': ox, 'y': oy, 'h': h, 'passed': False})
 
         # spawn collectible discs occasionally (with cooldown to avoid clusters)
         if getattr(self, 'disc_spawn_cooldown', 0) <= 0:
             dy = random.randint(1, max(1, self.height - 2))
-            dx = max(0, self.width - self.finish_line)
+            dx = max(0, self.field_width - self.finish_line)
             self.spawned_discs.append({'x': dx, 'y': dy})
             self.disc_spawn_cooldown = random.randint(500, 10000)
         else:
@@ -354,10 +373,10 @@ class Game(GameBase):
         elif ch in (ptk.KEY_LEFT, ord('a')):
             self.player_x = max(2, self.player_x - 2)
         elif ch in (ptk.KEY_RIGHT, ord('d')):
-            self.player_x = min(self.width - 2, self.player_x + 2)
+            self.player_x = min(self.field_width - 2, self.player_x + 2)
             # if player reaches the finish-line region, advance level (restart board but keep score)
             try:
-                if self.player_x >= max(0, self.width - int(self.finish_line)):
+                if self.player_x >= max(0, self.field_width - int(self.finish_line)):
                     try:
                         self._level_up()
                     except Exception:

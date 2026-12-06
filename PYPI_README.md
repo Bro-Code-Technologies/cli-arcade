@@ -101,3 +101,6 @@ All notable changes to this project will be documented in this file.
 
 ### 2026.6.2
 - Fixed the launcher stopping when the terminal grows while its menu is open
+
+### 2026.6.3
+- Escape Sequence, Terminal Tumble, Star Ship 2 and Kernel Kings start from 77 columns (were 100, 100, 80 and 90), so they fit a phone's terminal; at their old sizes and larger they look and play as before.

@@ -35,8 +35,8 @@ LOBBY_TIMEOUT_SECONDS = 5 * 60   # must match server LOBBY_TIMEOUT_MS
 
 # Minimum terminal dimensions required per game (cols, rows)
 GAME_MIN_SIZES = {
-    'star_ship_2':  (80, 22),
-    'kernel_kings': (90, 34),
+    'star_ship_2':  (77, 22),
+    'kernel_kings': (77, 34),
 }
 
 REFRESH_INTERVAL = 3.0   # seconds between automatic lobby list refreshes
