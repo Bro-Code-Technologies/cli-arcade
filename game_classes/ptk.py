@@ -147,11 +147,19 @@ class _Screen:
     def _refresh_size(self):
         try:
             size = shutil.get_terminal_size()
-            self._cols = size.columns
-            self._rows = size.lines
+            cols, rows = size.columns, size.lines
         except Exception:
-            self._cols = 80
-            self._rows = 24
+            cols, rows = 80, 24
+        if (rows, cols) == (self._rows, self._cols):
+            return
+        # getmaxyx() can see a resize after clear() sized the buffers; resize them
+        # too, or refresh() reads past them when the terminal grows.
+        self._buffer = [(row + [" "] * cols)[:cols] for row in self._buffer[:rows]]
+        self._buffer += [[" "] * cols for _ in range(rows - len(self._buffer))]
+        self._attrs = [(row + [0] * cols)[:cols] for row in self._attrs[:rows]]
+        self._attrs += [[0] * cols for _ in range(rows - len(self._attrs))]
+        self._cols = cols
+        self._rows = rows
 
     def _reader(self):
         if not self._input:

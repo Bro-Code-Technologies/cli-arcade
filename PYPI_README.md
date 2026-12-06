@@ -98,3 +98,6 @@ All notable changes to this project will be documented in this file.
 ### 2026.6.1
 - Updated `scores` to use color and unified spacing for better readability.
 - Removed `reset` command since scores are handled on server
+
+### 2026.6.2
+- Fixed the launcher stopping when the terminal grows while its menu is open
